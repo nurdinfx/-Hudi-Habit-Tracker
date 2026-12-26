@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Plus, Flame, Trash2, CheckCircle2, Trophy, Clock } from 'lucide-react';
+import { Plus, Flame, Trash2, CheckCircle2, Trophy, Clock, Camera } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../contexts/AppContext';
 import { useToast } from '../contexts/ToastContext';
 import type { Challenge } from '../types';
 import { Card, EmptyState, Modal } from '../components/ui';
+import { ImagePicker, compressImageToDataUrl } from '../components/ImagePicker';
 import { cn, fireCelebration, triggerHaptic } from '../lib/utils';
 
 export function ChallengesPage() {
@@ -21,6 +22,7 @@ export function ChallengesPage() {
   const [durationDays, setDurationDays] = useState(30);
   const [reminderTime, setReminderTime] = useState('19:00');
   const [color, setColor] = useState('#34D399');
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -50,11 +52,13 @@ export function ChallengesPage() {
           startDate: today || undefined,
           reminderTime: reminderTime || null,
           color,
+          imageUrl,
         }),
       });
       setOpen(false);
       setTitle('');
       setDescription('');
+      setImageUrl(null);
       pushToast({ title: 'Challenge started!', variant: 'success' });
       load();
     } catch (err) {
@@ -85,6 +89,20 @@ export function ChallengesPage() {
     if (!confirm(`Delete challenge "${c.title}"?`)) return;
     await api(`/api/challenges/${c.id}`, { method: 'DELETE' });
     setChallenges((prev) => prev.filter((x) => x.id !== c.id));
+  };
+
+  const changeChallengeImage = async (challengeId: string, file: File) => {
+    try {
+      const compressed = await compressImageToDataUrl(file);
+      const res = await api<{ challenge: Challenge }>(`/api/challenges/${challengeId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ imageUrl: compressed }),
+      });
+      setChallenges((prev) => prev.map((c) => (c.id === challengeId ? res.challenge : c)));
+      pushToast({ title: 'Sawirka challenge-ka waa la cusboonaysiiyay', variant: 'success' });
+    } catch (err) {
+      pushToast({ title: 'Upload failed', message: err instanceof Error ? err.message : undefined, variant: 'error' });
+    }
   };
 
   return (
@@ -127,7 +145,14 @@ export function ChallengesPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {challenges.map((c) => (
-            <Card key={c.id} className="space-y-4">
+            <Card key={c.id} className="overflow-hidden p-0">
+              {c.imageUrl && (
+                <div className="relative h-40 w-full overflow-hidden">
+                  <img src={c.imageUrl} alt={c.title} className="h-full w-full object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
+                </div>
+              )}
+              <div className="space-y-4 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
@@ -145,13 +170,31 @@ export function ChallengesPage() {
                     </p>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => remove(c)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-500"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <label
+                    className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-cyan-500/15 hover:text-cyan-400"
+                    title="Ku dar ama beddel sawir"
+                  >
+                    <Camera className="h-4 w-4" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) changeChallengeImage(c.id, f);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => remove(c)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-500"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
 
               <div>
@@ -187,6 +230,7 @@ export function ChallengesPage() {
                 <CheckCircle2 className="h-4 w-4" />
                 {c.checkedInToday ? 'Checked In Today' : 'Check In for Today'}
               </button>
+              </div>
             </Card>
           ))}
         </div>
@@ -194,6 +238,7 @@ export function ChallengesPage() {
 
       <Modal open={open} onClose={() => setOpen(false)} title="Start New Challenge" subtitle="Starts today in your local timezone">
         <form onSubmit={createChallenge} className="space-y-4">
+          <ImagePicker value={imageUrl} onChange={setImageUrl} label="Sawirka Challenge-ka (Cover Image — ikhtiyaari)" />
           <input
             required
             value={title}

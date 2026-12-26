@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Plus, Target, Trash2, Calendar, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Plus, Target, Trash2, Calendar, CheckCircle2, AlertCircle, Camera } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApp } from '../contexts/AppContext';
 import { useToast } from '../contexts/ToastContext';
 import type { Goal } from '../types';
 import { AnimatedCheck, Card, EmptyState, Modal } from '../components/ui';
+import { ImagePicker, compressImageToDataUrl } from '../components/ImagePicker';
 import { cn, fireCelebration, triggerHaptic } from '../lib/utils';
 
 export function GoalsPage() {
@@ -19,6 +20,7 @@ export function GoalsPage() {
   const [description, setDescription] = useState('');
   const [targetDate, setTargetDate] = useState('');
   const [color, setColor] = useState('#6366F1');
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [milestonesText, setMilestonesText] = useState('');
   const [newMilestoneByGoal, setNewMilestoneByGoal] = useState<Record<string, string>>({});
 
@@ -51,6 +53,7 @@ export function GoalsPage() {
           title: title.trim(),
           description: description.trim(),
           targetDate: targetDate || null,
+          imageUrl,
           color,
           milestones,
         }),
@@ -59,6 +62,7 @@ export function GoalsPage() {
       setTitle('');
       setDescription('');
       setTargetDate('');
+      setImageUrl(null);
       setMilestonesText('');
       pushToast({ title: 'Goal created', variant: 'success' });
       load();
@@ -123,6 +127,20 @@ export function GoalsPage() {
     setGoals((prev) => prev.filter((item) => item.id !== g.id));
   };
 
+  const changeGoalImage = async (goalId: string, file: File) => {
+    try {
+      const compressed = await compressImageToDataUrl(file);
+      const res = await api<{ goal: Goal }>(`/api/goals/${goalId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ imageUrl: compressed }),
+      });
+      setGoals((prev) => prev.map((g) => (g.id === goalId ? res.goal : g)));
+      pushToast({ title: 'Sawirka goal-ka waa la cusboonaysiiyay', variant: 'success' });
+    } catch (err) {
+      pushToast({ title: 'Upload failed', message: err instanceof Error ? err.message : undefined, variant: 'error' });
+    }
+  };
+
   const todayIso = new Date().toISOString().slice(0, 10);
 
   return (
@@ -168,7 +186,14 @@ export function GoalsPage() {
             const overdue =
               goal.status === 'active' && goal.targetDate && goal.targetDate < todayIso;
             return (
-              <Card key={goal.id} className="space-y-4">
+              <Card key={goal.id} className="overflow-hidden p-0">
+                {goal.imageUrl && (
+                  <div className="relative h-40 w-full overflow-hidden">
+                    <img src={goal.imageUrl} alt={goal.title} className="h-full w-full object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
+                  </div>
+                )}
+                <div className="space-y-4 p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -197,13 +222,31 @@ export function GoalsPage() {
                       </p>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => removeGoal(goal)}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-500"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <label
+                      className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-cyan-500/15 hover:text-cyan-400"
+                      title="Ku dar ama beddel sawir"
+                    >
+                      <Camera className="h-4 w-4" />
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) changeGoalImage(goal.id, f);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => removeGoal(goal)}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-500"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Progress bar */}
@@ -275,6 +318,7 @@ export function GoalsPage() {
                     </button>
                   </div>
                 </div>
+                </div>
               </Card>
             );
           })}
@@ -283,6 +327,7 @@ export function GoalsPage() {
 
       <Modal open={open} onClose={() => setOpen(false)} title="Create Goal" subtitle="Track milestones and real target dates">
         <form onSubmit={createGoal} className="space-y-4">
+          <ImagePicker value={imageUrl} onChange={setImageUrl} label="Sawirka Hadafka (Goal Image — ikhtiyaari)" />
           <input
             required
             value={title}

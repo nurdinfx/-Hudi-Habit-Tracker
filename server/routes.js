@@ -132,6 +132,7 @@ async function formatGoal(row, userId) {
     category: row.category,
     color: row.color,
     targetDate: row.target_date,
+    imageUrl: row.image_url || null,
     status: row.status,
     progress: Number(row.progress),
     milestones,
@@ -165,6 +166,7 @@ async function formatChallenge(row, userId, timezone) {
     durationDays: Number(row.duration_days),
     startDate: row.start_date,
     endDate: row.end_date,
+    imageUrl: row.image_url || null,
     status: row.status,
     reminderTime: row.reminder_time,
     checkedInToday: checkedSet.has(today),
@@ -915,12 +917,23 @@ apiRouter.get('/goals', requireAuth, async (req, res, next) => {
   }
 });
 
+const imageUrlSchema = z
+  .string()
+  .max(600000, 'Image is too large (max ~450KB compressed)')
+  .refine(
+    (v) => v.startsWith('data:image/') || v.startsWith('https://') || v.startsWith('http://'),
+    'Must be a valid image'
+  )
+  .nullable()
+  .optional();
+
 const goalSchema = z.object({
   title: z.string().trim().min(1).max(120),
   description: z.string().max(600).optional(),
   category: z.string().trim().max(40).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  imageUrl: imageUrlSchema,
   progress: z.number().int().min(0).max(100).optional(),
   status: z.enum(['active', 'completed', 'paused']).optional(),
   milestones: z.array(z.object({ title: z.string().trim().min(1).max(140), dueDate: z.string().nullable().optional() })).optional(),
@@ -935,11 +948,11 @@ apiRouter.post('/goals', requireAuth, async (req, res, next) => {
     const nowIso = new Date().toISOString();
 
     await query(
-      `INSERT INTO goals (id, user_id, title, description, category, color, target_date, status, progress, completed_at, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      `INSERT INTO goals (id, user_id, title, description, category, color, target_date, image_url, status, progress, completed_at, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
       [
         id, req.user.id, d.title, d.description || '', d.category || 'personal',
-        d.color || '#6366F1', d.targetDate || null, d.status || 'active',
+        d.color || '#6366F1', d.targetDate || null, d.imageUrl || null, d.status || 'active',
         d.progress || 0, d.status === 'completed' ? nowIso : null, nowIso, nowIso,
       ]
     );
@@ -979,11 +992,12 @@ apiRouter.patch('/goals/:id', requireAuth, async (req, res, next) => {
     const completedNow = existing.status !== 'completed' && nextStatus === 'completed';
 
     await query(
-      `UPDATE goals SET title = $1, description = $2, category = $3, color = $4, target_date = $5, status = $6, progress = $7, completed_at = $8, updated_at = $9
-       WHERE id = $10 AND user_id = $11`,
+      `UPDATE goals SET title = $1, description = $2, category = $3, color = $4, target_date = $5, image_url = $6, status = $7, progress = $8, completed_at = $9, updated_at = $10
+       WHERE id = $11 AND user_id = $12`,
       [
         d.title ?? existing.title, d.description ?? existing.description, d.category ?? existing.category,
         d.color ?? existing.color, d.targetDate !== undefined ? d.targetDate : existing.target_date,
+        d.imageUrl !== undefined ? d.imageUrl : existing.image_url,
         nextStatus, nextStatus === 'completed' ? 100 : nextProgress,
         nextStatus === 'completed' ? existing.completed_at || nowIso : null,
         nowIso, existing.id, req.user.id,
@@ -1121,6 +1135,7 @@ const challengeSchema = z.object({
   durationDays: z.number().int().min(3).max(365).optional(),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   reminderTime: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
+  imageUrl: imageUrlSchema,
 });
 
 apiRouter.post('/challenges', requireAuth, async (req, res, next) => {
@@ -1135,13 +1150,48 @@ apiRouter.post('/challenges', requireAuth, async (req, res, next) => {
     const nowIso = new Date().toISOString();
 
     await query(
-      `INSERT INTO challenges (id, user_id, title, description, category, color, duration_days, start_date, end_date, status, reminder_time, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'active', $10, $11, $12)`,
-      [id, req.user.id, d.title, d.description || '', d.category || 'discipline', d.color || '#34D399', duration, startDate, endDate, d.reminderTime || '19:00', nowIso, nowIso]
+      `INSERT INTO challenges (id, user_id, title, description, category, color, duration_days, start_date, end_date, image_url, status, reminder_time, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active', $11, $12, $13)`,
+      [id, req.user.id, d.title, d.description || '', d.category || 'discipline', d.color || '#34D399', duration, startDate, endDate, d.imageUrl || null, d.reminderTime || '19:00', nowIso, nowIso]
     );
 
     const row = await queryOne(`SELECT * FROM challenges WHERE id = $1`, [id]);
     res.status(201).json({ challenge: await formatChallenge(row, req.user.id, req.user.timezone) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+apiRouter.patch('/challenges/:id', requireAuth, async (req, res, next) => {
+  try {
+    const existing = await queryOne(
+      `SELECT * FROM challenges WHERE id = $1 AND user_id = $2`,
+      [req.params.id, req.user.id]
+    );
+    if (!existing) return res.status(404).json({ error: 'Challenge not found' });
+
+    const parsed = challengeSchema.partial().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid challenge update' });
+    const d = parsed.data;
+    const nowIso = new Date().toISOString();
+
+    await query(
+      `UPDATE challenges SET title = $1, description = $2, color = $3, reminder_time = $4, image_url = $5, updated_at = $6
+       WHERE id = $7 AND user_id = $8`,
+      [
+        d.title ?? existing.title,
+        d.description ?? existing.description,
+        d.color ?? existing.color,
+        d.reminderTime !== undefined ? d.reminderTime : existing.reminder_time,
+        d.imageUrl !== undefined ? d.imageUrl : existing.image_url,
+        nowIso,
+        existing.id,
+        req.user.id,
+      ]
+    );
+
+    const row = await queryOne(`SELECT * FROM challenges WHERE id = $1`, [existing.id]);
+    res.json({ challenge: await formatChallenge(row, req.user.id, req.user.timezone) });
   } catch (err) {
     next(err);
   }

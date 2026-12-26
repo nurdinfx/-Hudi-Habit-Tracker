@@ -104,6 +104,7 @@ export async function initSchema() {
       category TEXT NOT NULL DEFAULT 'personal',
       color TEXT NOT NULL DEFAULT '#6366F1',
       target_date TEXT,
+      image_url TEXT,
       status TEXT NOT NULL DEFAULT 'active',
       progress INTEGER NOT NULL DEFAULT 0,
       completed_at TEXT,
@@ -133,6 +134,7 @@ export async function initSchema() {
       start_date TEXT NOT NULL,
       end_date TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'active',
+      image_url TEXT,
       reminder_time TEXT,
       completed_at TEXT,
       created_at TEXT NOT NULL,
@@ -247,6 +249,8 @@ export async function initSchema() {
     `CREATE INDEX IF NOT EXISTS idx_reminders_user ON reminders(user_id, enabled)`,
     `CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read, created_at)`,
     `CREATE INDEX IF NOT EXISTS idx_push_subs_user ON push_subscriptions(user_id)`,
+    `ALTER TABLE goals ADD COLUMN IF NOT EXISTS image_url TEXT`,
+    `ALTER TABLE challenges ADD COLUMN IF NOT EXISTS image_url TEXT`,
   ];
 
   for (const sql of statements) {

@@ -71,6 +71,7 @@ export interface Goal {
   category: string;
   color: string;
   targetDate: string | null;
+  imageUrl: string | null;
   status: 'active' | 'completed' | 'paused';
   progress: number;
   milestones: GoalMilestone[];
@@ -94,6 +95,7 @@ export interface Challenge {
   durationDays: number;
   startDate: string;
   endDate: string;
+  imageUrl: string | null;
   status: 'active' | 'completed';
   reminderTime: string | null;
   checkedInToday: boolean;
