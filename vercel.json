@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://hudi-habit-tracker.onrender.com/api/:path*"
+    },
+    {
+      "source": "/((?!icons/|splash/|assets/|manifest\\.webmanifest|sw\\.js).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
