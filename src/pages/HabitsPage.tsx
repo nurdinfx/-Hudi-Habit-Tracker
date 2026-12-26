@@ -403,8 +403,8 @@ export function HabitsPage() {
               className="w-full rounded-2xl border border-slate-300 bg-transparent px-4 py-2.5 text-sm outline-none focus:border-cyan-500 dark:border-slate-700"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
                 Category
               </label>
@@ -414,7 +414,7 @@ export function HabitsPage() {
                   setCategory(e.target.value);
                   setColor(CATEGORY_COLORS[e.target.value] || '#22D3EE');
                 }}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm capitalize dark:border-slate-700 dark:bg-slate-900"
+                className="min-h-[44px] w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm capitalize dark:border-slate-700 dark:bg-slate-900"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -423,7 +423,7 @@ export function HabitsPage() {
                 ))}
               </select>
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
                 Daily Reminder (optional)
               </label>
@@ -431,7 +431,7 @@ export function HabitsPage() {
                 type="time"
                 value={reminderTime}
                 onChange={(e) => setReminderTime(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-transparent px-3 py-2.5 text-sm dark:border-slate-700"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-transparent px-3.5 py-2.5 text-sm dark:border-slate-700"
               />
             </div>
           </div>

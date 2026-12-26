@@ -253,8 +253,8 @@ export function ChallengesPage() {
             placeholder="Challenge rules"
             className="w-full rounded-2xl border border-slate-300 bg-transparent px-4 py-2.5 text-sm dark:border-slate-700"
           />
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-medium text-slate-500">Duration (days)</label>
               <input
                 type="number"
@@ -262,26 +262,26 @@ export function ChallengesPage() {
                 max={365}
                 value={durationDays}
                 onChange={(e) => setDurationDays(Number(e.target.value))}
-                className="w-full rounded-2xl border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+                className="min-h-[44px] w-full min-w-0 rounded-2xl border border-slate-300 bg-transparent px-3.5 py-2.5 text-sm dark:border-slate-700"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-medium text-slate-500">Daily Reminder</label>
               <input
                 type="time"
                 value={reminderTime}
                 onChange={(e) => setReminderTime(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-transparent px-3.5 py-2.5 text-sm dark:border-slate-700"
               />
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2.5">
             {['#34D399', '#22D3EE', '#6366F1', '#F59E0B', '#FB7185'].map((c) => (
               <button
                 key={c}
                 type="button"
                 onClick={() => setColor(c)}
-                className={cn('h-7 w-7 rounded-full', color === c && 'ring-2 ring-white ring-offset-2 ring-offset-slate-900')}
+                className={cn('h-8 w-8 rounded-full transition active:scale-95', color === c && 'ring-2 ring-white ring-offset-2 ring-offset-slate-900')}
                 style={{ backgroundColor: c }}
               />
             ))}

@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { X } from 'lucide-react';
 import { cn } from '../lib/utils';
 
 /* Animated SVG Progress Ring */
@@ -163,7 +165,7 @@ export function EmptyState({
   );
 }
 
-/* Bottom Sheet / Centered Modal with spring animation */
+/* Bottom Sheet / Centered Modal rendered via Portal above bottom nav & headers */
 export function Modal({
   open,
   onClose,
@@ -177,41 +179,78 @@ export function Modal({
   subtitle?: string;
   children: React.ReactNode;
 }) {
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4">
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="absolute inset-0 bg-slate-950/65 backdrop-blur-sm"
-      />
-      <motion.div
-        initial={{ opacity: 0, y: 40, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 40, scale: 0.98 }}
-        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-        className="relative z-10 max-h-[90dvh] w-full overflow-y-auto rounded-t-[28px] border border-slate-200 bg-white p-5 pb-safe shadow-2xl dark:border-slate-800 dark:bg-[#0F172A] sm:max-w-lg sm:rounded-[28px] sm:p-6"
-      >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden" />
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">{title}</h2>
-            {subtitle && (
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
-            )}
-          </div>
-          <button
-            type="button"
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open, onClose]);
+
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <div
+          className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
             onClick={onClose}
-            className="rounded-xl px-2.5 py-1 text-sm font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="absolute inset-0 bg-slate-950/75 backdrop-blur-sm"
+          />
+          <motion.div
+            initial={{ opacity: 0, y: 48, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 48, scale: 0.98 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 34 }}
+            className="relative z-10 flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#0F172A] sm:max-w-lg sm:rounded-[28px]"
           >
-            Close
-          </button>
+            {/* Fixed Drag Handle + Header */}
+            <div className="shrink-0 border-b border-slate-200/70 px-5 pb-3.5 pt-3 dark:border-slate-800/80 sm:px-6 sm:pt-5">
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden" />
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                    {title}
+                  </h2>
+                  {subtitle && (
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      {subtitle}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close modal"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Scrollable Body with Safe Bottom Padding */}
+            <div className="min-w-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-[max(env(safe-area-inset-bottom),1.5rem)] sm:px-6 sm:pb-6">
+              {children}
+            </div>
+          </motion.div>
         </div>
-        {children}
-      </motion.div>
-    </div>
+      )}
+    </AnimatePresence>,
+    document.body
   );
 }

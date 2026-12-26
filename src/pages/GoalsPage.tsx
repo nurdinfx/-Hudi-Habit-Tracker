@@ -342,26 +342,26 @@ export function GoalsPage() {
             placeholder="Why does this goal matter?"
             className="w-full rounded-2xl border border-slate-300 bg-transparent px-4 py-2.5 text-sm dark:border-slate-700"
           />
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-500">Target Date</label>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="min-w-0">
+              <label className="mb-1.5 block text-xs font-medium text-slate-500">Target Date</label>
               <input
                 type="date"
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-transparent px-3.5 py-2.5 text-sm dark:border-slate-700"
               />
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-500">Accent Color</label>
-              <div className="flex gap-2 pt-1.5">
+            <div className="min-w-0">
+              <label className="mb-1.5 block text-xs font-medium text-slate-500">Accent Color</label>
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 {['#6366F1', '#22D3EE', '#34D399', '#F59E0B', '#FB7185'].map((c) => (
                   <button
                     key={c}
                     type="button"
                     onClick={() => setColor(c)}
                     className={cn(
-                      'h-7 w-7 rounded-full transition',
+                      'h-8 w-8 rounded-full transition active:scale-95',
                       color === c && 'ring-2 ring-white ring-offset-2 ring-offset-slate-900'
                     )}
                     style={{ backgroundColor: c }}

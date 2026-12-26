@@ -216,23 +216,23 @@ export function RemindersPage() {
             placeholder="Description (optional)"
             className="w-full rounded-2xl border border-slate-300 bg-transparent px-4 py-2.5 text-sm dark:border-slate-700"
           />
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-medium text-slate-500">Time</label>
               <input
                 type="time"
                 required
                 value={scheduledTime}
                 onChange={(e) => setScheduledTime(e.target.value)}
-                className="w-full rounded-2xl border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
+                className="w-full min-w-0 rounded-2xl border border-slate-300 bg-transparent px-3.5 py-2.5 text-sm dark:border-slate-700"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-medium text-slate-500">Repeat</label>
               <select
                 value={repeatType}
                 onChange={(e) => setRepeatType(e.target.value as Reminder['repeatType'])}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+                className="min-h-[44px] w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900"
               >
                 <option value="daily">Daily</option>
                 <option value="weekdays">Weekdays</option>

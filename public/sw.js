@@ -7,7 +7,7 @@
  *  - Background Sync hook to flush offline mutation queue
  */
 
-const SW_VERSION = 'hudi-v2.0.0';
+const SW_VERSION = 'hudi-v2.0.1';
 const SHELL_CACHE = `${SW_VERSION}-shell`;
 const ASSET_CACHE = `${SW_VERSION}-assets`;
 
