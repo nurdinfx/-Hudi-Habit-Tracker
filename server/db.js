@@ -251,6 +251,21 @@ export async function initSchema() {
     `CREATE INDEX IF NOT EXISTS idx_push_subs_user ON push_subscriptions(user_id)`,
     `ALTER TABLE goals ADD COLUMN IF NOT EXISTS image_url TEXT`,
     `ALTER TABLE challenges ADD COLUMN IF NOT EXISTS image_url TEXT`,
+    `CREATE TABLE IF NOT EXISTS todos (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      priority TEXT NOT NULL DEFAULT 'medium',
+      category TEXT NOT NULL DEFAULT 'personal',
+      due_date TEXT,
+      completed INTEGER NOT NULL DEFAULT 0,
+      completed_at TEXT,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_todos_user ON todos(user_id, completed, sort_order)`,
   ];
 
   for (const sql of statements) {

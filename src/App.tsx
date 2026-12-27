@@ -9,6 +9,7 @@ import { AuthPage } from './pages/AuthPage';
 // Lazy-loaded routes for small initial JS bundle & fast PWA startup
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const HabitsPage = lazy(() => import('./pages/HabitsPage').then((m) => ({ default: m.HabitsPage })));
+const TodosPage = lazy(() => import('./pages/TodosPage').then((m) => ({ default: m.TodosPage })));
 const GoalsPage = lazy(() => import('./pages/GoalsPage').then((m) => ({ default: m.GoalsPage })));
 const ChallengesPage = lazy(() => import('./pages/ChallengesPage').then((m) => ({ default: m.ChallengesPage })));
 const RemindersPage = lazy(() => import('./pages/RemindersPage').then((m) => ({ default: m.RemindersPage })));
@@ -67,6 +68,7 @@ function AppRoutes() {
         <Routes>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/habits" element={<HabitsPage />} />
+          <Route path="/todos" element={<TodosPage />} />
           <Route path="/goals" element={<GoalsPage />} />
           <Route path="/challenges" element={<ChallengesPage />} />
           <Route path="/reminders" element={<RemindersPage />} />

@@ -7,6 +7,7 @@ import { useApp } from '../contexts/AppContext';
 import { useToast } from '../contexts/ToastContext';
 import type { Habit } from '../types';
 import { AnimatedCheck, Card, EmptyState, Modal } from '../components/ui';
+import { HabitMonthGrid } from '../components/HabitMonthGrid';
 import {
   CATEGORY_COLORS,
   DAY_SHORT,
@@ -23,6 +24,7 @@ export function HabitsPage() {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [today, setToday] = useState('');
   const [loading, setLoading] = useState(true);
+  const [gridRefresh, setGridRefresh] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Habit | null>(null);
 
@@ -184,6 +186,7 @@ export function HabitsPage() {
         fireCelebration('big');
         pushToast({ title: `Badge Unlocked: ${res.newAchievements[0].title}`, variant: 'success' });
       }
+      setGridRefresh((n) => n + 1);
       load();
     } catch {
       load();
@@ -263,7 +266,11 @@ export function HabitsPage() {
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-6">
+          {/* Interactive Monthly Grid with + / Checkmark for every single day */}
+          <HabitMonthGrid refreshToken={gridRefresh} onChanged={load} />
+
+          <div className="grid gap-4 md:grid-cols-2">
           {habits.map((h) => (
             <motion.div key={h.id} layout>
               <Card className={cn('space-y-3', h.completedToday && 'ring-1 ring-emerald-500/30')}>
@@ -369,6 +376,7 @@ export function HabitsPage() {
               </Card>
             </motion.div>
           ))}
+          </div>
         </div>
       )}
 

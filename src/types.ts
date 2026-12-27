@@ -203,3 +203,46 @@ export interface DashboardData {
   activeChallenges: Challenge[];
   upcomingReminders: Reminder[];
 }
+
+export interface HabitHistoryDay {
+  day: number;
+  date: string;
+  dow: number;
+  isToday: boolean;
+  isFuture: boolean;
+}
+
+export interface HabitHistoryRow {
+  id: string;
+  title: string;
+  color: string;
+  category: string;
+  targetCount: number;
+  unit: string;
+  completedInMonth: number;
+  monthRate: number;
+  cells: Record<string, { completed: boolean; count: number; scheduled: boolean }>;
+}
+
+export interface HabitHistoryResponse {
+  month: string;
+  today: string;
+  days: HabitHistoryDay[];
+  habits: HabitHistoryRow[];
+}
+
+export type TodoPriority = 'urgent' | 'high' | 'medium' | 'low';
+
+export interface TodoItem {
+  id: string;
+  title: string;
+  description: string;
+  priority: TodoPriority;
+  category: string;
+  dueDate: string | null;
+  completed: boolean;
+  completedAt: string | null;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}

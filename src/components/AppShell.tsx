@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Home,
   CheckSquare,
+  ListTodo,
   Target,
   Flame,
   Bell,
@@ -32,6 +33,7 @@ import { InstallModal } from './InstallModal';
 const SIDEBAR_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: Home },
   { to: '/habits', label: 'Habits', icon: CheckSquare },
+  { to: '/todos', label: 'To-Do List', icon: ListTodo },
   { to: '/goals', label: 'Goals', icon: Target },
   { to: '/challenges', label: 'Challenges', icon: Flame },
   { to: '/reminders', label: 'Reminders', icon: Clock },
@@ -43,6 +45,7 @@ const SIDEBAR_ITEMS = [
 const MOBILE_TABS = [
   { to: '/dashboard', label: 'Home', icon: Home },
   { to: '/habits', label: 'Habits', icon: CheckSquare },
+  { to: '/todos', label: 'To-Do List', icon: ListTodo },
   { to: '/goals', label: 'Goals', icon: Target },
   { to: '/challenges', label: 'Challenges', icon: Flame },
   { to: '/profile', label: 'Profile', icon: UserIcon },
@@ -549,6 +552,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <h3 className="mb-3 text-sm font-bold text-slate-900 dark:text-white">More Modules</h3>
               <div className="grid grid-cols-2 gap-2.5">
                 {[
+                  { to: '/todos', label: 'To-Do List', icon: ListTodo, color: 'text-emerald-400' },
                   { to: '/reminders', label: 'Reminders', icon: Clock, color: 'text-cyan-400' },
                   { to: '/notifications', label: `Alerts${unreadCount > 0 ? ` (${unreadCount})` : ''}`, icon: Bell, color: 'text-rose-400' },
                   { to: '/achievements', label: 'Achievements', icon: Trophy, color: 'text-amber-400' },

@@ -740,6 +740,92 @@ apiRouter.get('/habits', requireAuth, async (req, res, next) => {
   }
 });
 
+// Monthly real history grid for all habits (supports ?month=YYYY-MM)
+apiRouter.get('/habits/history', requireAuth, async (req, res, next) => {
+  try {
+    const tz = req.user.timezone;
+    const today = todayInTimezone(tz);
+    const requested = typeof req.query.month === 'string' && /^\d{4}-\d{2}$/.test(req.query.month)
+      ? req.query.month
+      : today.slice(0, 7);
+
+    const [year, month] = requested.split('-').map(Number);
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const startDate = `${requested}-01`;
+    const endDate = `${requested}-${String(daysInMonth).padStart(2, '0')}`;
+
+    const habitRows = await queryAll(
+      `SELECT * FROM habits WHERE user_id = $1 AND archived = 0 ORDER BY created_at ASC`,
+      [req.user.id]
+    );
+    const logs = await queryAll(
+      `SELECT habit_id, local_date, count, completed FROM habit_logs
+       WHERE user_id = $1 AND local_date >= $2 AND local_date <= $3`,
+      [req.user.id, startDate, endDate]
+    );
+
+    const logMap = new Map();
+    for (const l of logs) {
+      logMap.set(`${l.habit_id}:${l.local_date}`, {
+        count: Number(l.count || 0),
+        completed: Boolean(l.completed),
+      });
+    }
+
+    const days = [];
+    for (let d = 1; d <= daysInMonth; d++) {
+      const date = `${requested}-${String(d).padStart(2, '0')}`;
+      days.push({
+        day: d,
+        date,
+        dow: getWeekdayOfDateStr(date),
+        isToday: date === today,
+        isFuture: date > today,
+      });
+    }
+
+    const habits = habitRows.map((h) => {
+      const targetDays = parseJsonArray(h.target_days, [0, 1, 2, 3, 4, 5, 6]);
+      const cells = {};
+      let completedInMonth = 0;
+      let scheduledUpToToday = 0;
+
+      for (const dayInfo of days) {
+        const entry = logMap.get(`${h.id}:${dayInfo.date}`);
+        const completed = Boolean(entry?.completed);
+        const scheduled = targetDays.includes(dayInfo.dow);
+        cells[dayInfo.date] = {
+          completed,
+          count: entry?.count || 0,
+          scheduled,
+        };
+        if (completed) completedInMonth++;
+        if (scheduled && !dayInfo.isFuture) scheduledUpToToday++;
+      }
+
+      const monthRate = scheduledUpToToday > 0
+        ? Math.min(100, Math.round((completedInMonth / scheduledUpToToday) * 100))
+        : 0;
+
+      return {
+        id: h.id,
+        title: h.title,
+        color: h.color,
+        category: h.category,
+        targetCount: Number(h.target_count),
+        unit: h.unit,
+        completedInMonth,
+        monthRate,
+        cells,
+      };
+    });
+
+    res.json({ month: requested, today, days, habits });
+  } catch (err) {
+    next(err);
+  }
+});
+
 const habitSchema = z.object({
   title: z.string().trim().min(1).max(100),
   description: z.string().max(400).optional(),
@@ -1697,6 +1783,159 @@ apiRouter.post('/sync/batch', requireAuth, async (req, res, next) => {
     }
 
     res.json({ syncedAt: new Date().toISOString(), results });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ======================================================
+// TODOS (Prioritized Professional To-Do List)
+// ======================================================
+const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 };
+
+function formatTodo(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    priority: row.priority,
+    category: row.category,
+    dueDate: row.due_date,
+    completed: Boolean(row.completed),
+    completedAt: row.completed_at,
+    sortOrder: Number(row.sort_order || 0),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+apiRouter.get('/todos', requireAuth, async (req, res, next) => {
+  try {
+    const rows = await queryAll(
+      `SELECT * FROM todos WHERE user_id = $1 ORDER BY completed ASC, sort_order ASC, created_at DESC`,
+      [req.user.id]
+    );
+    const todos = rows.map(formatTodo).sort((a, b) => {
+      if (a.completed !== b.completed) return a.completed ? 1 : -1;
+      const prDiff = (PRIORITY_RANK[a.priority] ?? 2) - (PRIORITY_RANK[b.priority] ?? 2);
+      if (prDiff !== 0) return prDiff;
+      if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+    res.json({ todos, today: todayInTimezone(req.user.timezone) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const todoSchema = z.object({
+  title: z.string().trim().min(1).max(160),
+  description: z.string().max(500).optional(),
+  priority: z.enum(['urgent', 'high', 'medium', 'low']).optional(),
+  category: z.string().trim().max(40).optional(),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  completed: z.boolean().optional(),
+  sortOrder: z.number().int().optional(),
+});
+
+apiRouter.post('/todos', requireAuth, async (req, res, next) => {
+  try {
+    const parsed = todoSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid todo data' });
+    const d = parsed.data;
+    const id = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    const maxRow = await queryOne(`SELECT COALESCE(MAX(sort_order), 0)::int AS m FROM todos WHERE user_id = $1`, [req.user.id]);
+
+    await query(
+      `INSERT INTO todos (id, user_id, title, description, priority, category, due_date, completed, completed_at, sort_order, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 0, NULL, $8, $9, $10)`,
+      [
+        id,
+        req.user.id,
+        d.title,
+        d.description || '',
+        d.priority || 'medium',
+        d.category || 'personal',
+        d.dueDate || null,
+        d.sortOrder ?? ((maxRow?.m || 0) + 1),
+        nowIso,
+        nowIso,
+      ]
+    );
+
+    const row = await queryOne(`SELECT * FROM todos WHERE id = $1`, [id]);
+    res.status(201).json({ todo: formatTodo(row) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+apiRouter.patch('/todos/reorder', requireAuth, async (req, res, next) => {
+  try {
+    const items = Array.isArray(req.body?.items) ? req.body.items : [];
+    const nowIso = new Date().toISOString();
+    for (const item of items) {
+      if (!item?.id || typeof item.sortOrder !== 'number') continue;
+      await query(
+        `UPDATE todos SET sort_order = $1, updated_at = $2 WHERE id = $3 AND user_id = $4`,
+        [Math.round(item.sortOrder), nowIso, String(item.id), req.user.id]
+      );
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+apiRouter.patch('/todos/:id', requireAuth, async (req, res, next) => {
+  try {
+    const existing = await queryOne(`SELECT * FROM todos WHERE id = $1 AND user_id = $2`, [req.params.id, req.user.id]);
+    if (!existing) return res.status(404).json({ error: 'Task not found' });
+
+    const parsed = todoSchema.partial().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid task update' });
+    const d = parsed.data;
+    const nowIso = new Date().toISOString();
+    const wasCompleted = Boolean(existing.completed);
+    const nextCompleted = d.completed !== undefined ? d.completed : wasCompleted;
+
+    await query(
+      `UPDATE todos SET
+         title = $1, description = $2, priority = $3, category = $4,
+         due_date = $5, completed = $6, completed_at = $7, sort_order = $8, updated_at = $9
+       WHERE id = $10 AND user_id = $11`,
+      [
+        d.title ?? existing.title,
+        d.description ?? existing.description,
+        d.priority ?? existing.priority,
+        d.category ?? existing.category,
+        d.dueDate !== undefined ? d.dueDate : existing.due_date,
+        nextCompleted ? 1 : 0,
+        nextCompleted ? existing.completed_at || nowIso : null,
+        d.sortOrder ?? existing.sort_order,
+        nowIso,
+        existing.id,
+        req.user.id,
+      ]
+    );
+
+    let xp = null;
+    if (!wasCompleted && nextCompleted) xp = await awardXp(req.user.id, 10);
+    else if (wasCompleted && !nextCompleted) xp = await awardXp(req.user.id, -10);
+
+    const row = await queryOne(`SELECT * FROM todos WHERE id = $1`, [existing.id]);
+    res.json({ todo: formatTodo(row), xp });
+  } catch (err) {
+    next(err);
+  }
+});
+
+apiRouter.delete('/todos/:id', requireAuth, async (req, res, next) => {
+  try {
+    const info = await query(`DELETE FROM todos WHERE id = $1 AND user_id = $2`, [req.params.id, req.user.id]);
+    if (info.rowCount === 0) return res.status(404).json({ error: 'Task not found' });
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }
